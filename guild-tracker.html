@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Клуб еженедельных квот</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #12141c;
+    --bg-2: #0d0e15;
+    --surface: #1a1d2b;
+    --surface-2: #232739;
+    --accent: #7c6cff;
+    --accent-soft: rgba(124,108,255,0.14);
+    --amber: #ffb454;
+    --teal: #37d6a8;
+    --text: #eef0f6;
+    --text-muted: #8b90ab;
+    --border: rgba(124,108,255,0.20);
+    --border-soft: rgba(139,144,171,0.14);
+    --font-display: 'Space Grotesk', sans-serif;
+    --font-body: 'Inter', sans-serif;
+    --font-mono: 'IBM Plex Mono', monospace;
+    --radius: 18px;
+  }
+  *{ box-sizing: border-box; }
+  body{
+    margin:0; min-height:100vh;
+    background:
+      radial-gradient(circle at 10% -10%, rgba(124,108,255,0.10), transparent 40%),
+      radial-gradient(circle at 100% 110%, rgba(55,214,168,0.07), transparent 40%),
+      var(--bg);
+    color: var(--text); font-family: var(--font-body); padding: 32px 16px 64px;
+    -webkit-font-smoothing: antialiased;
+  }
+  a{ color: var(--accent); }
+  .wrap{ max-width: 980px; margin: 0 auto; }
+
+  #loading{ display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:60vh; gap:14px; text-align:center; color: var(--text-muted); }
+  .spinner{ width:32px; height:32px; border-radius:50%; border:3px solid var(--border-soft); border-top-color: var(--accent); animation: spin 0.85s linear infinite; }
+  @keyframes spin{ to{ transform: rotate(360deg); } }
+
+  #screen-join{ max-width:440px; margin:8vh auto; text-align:center; animation: rise 0.5s ease both; }
+  .banner-emblem{ font-size:36px; margin-bottom:10px; }
+  #screen-join h1{ font-family: var(--font-display); font-weight:700; font-size:25px; letter-spacing:-0.3px; margin:6px 0 8px; }
+  #screen-join p{ color: var(--text-muted); font-size:14.5px; line-height:1.6; margin-bottom:24px; }
+  .join-card{ background: var(--surface); border:1px solid var(--border-soft); border-radius: var(--radius); padding:26px 22px; position:relative; overflow:hidden; }
+  .join-card::before{ content:''; position:absolute; top:0; left:0; right:0; height:3px; background: linear-gradient(90deg, var(--accent), var(--teal)); }
+  .join-card label{ display:block; text-align:left; font-size:12px; text-transform:uppercase; letter-spacing:0.8px; color: var(--accent); margin-bottom:8px; font-weight:600; font-family: var(--font-display); }
+  input[type="text"], textarea{ width:100%; background: var(--bg-2); border:1px solid var(--border-soft); color: var(--text); border-radius:12px; padding:12px 14px; font-family: var(--font-body); font-size:15px; outline:none; transition: border-color 0.15s, box-shadow 0.15s; }
+  input[type="text"]:focus, textarea:focus, button:focus-visible{ border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .btn{ font-family: var(--font-display); font-weight:600; letter-spacing:0.2px; background: linear-gradient(135deg, var(--accent), #6355e0); color:#fff; border:none; border-radius:12px; padding:13px 20px; font-size:14.5px; cursor:pointer; width:100%; margin-top:16px; transition: transform 0.12s ease, filter 0.12s ease, box-shadow 0.12s ease; box-shadow: 0 6px 18px rgba(124,108,255,0.25); }
+  .btn:hover{ filter: brightness(1.08); transform: translateY(-1px); }
+  .btn:active{ transform: translateY(0); }
+  .btn.secondary{ background: transparent; color: var(--text-muted); border:1px solid var(--border-soft); font-family: var(--font-body); font-weight:600; font-size:13.5px; margin-top:10px; box-shadow:none; }
+  .btn.secondary:hover{ color: var(--text); border-color: var(--accent); }
+  .join-error{ color: #ff7a6e; font-size:13px; margin-top:10px; min-height:16px; }
+
+  #screen-main{ display:none; }
+  header.top{ display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:26px; gap:12px; flex-wrap:wrap; animation: rise 0.5s ease both; }
+  .title-block h1{ font-family: var(--font-display); font-size:21px; margin:0 0 4px; letter-spacing:-0.3px; }
+  .title-block p{ margin:0; color: var(--text-muted); font-size:13.5px; }
+  .whoami{ text-align:right; font-size:12.5px; color: var(--text-muted); }
+  .whoami b{ color: var(--text); font-family: var(--font-mono); }
+  .switch-link{ background:none; border:none; color: var(--accent); font-size:12px; cursor:pointer; text-decoration:underline; padding:0; margin-top:4px; font-family: var(--font-body); }
+
+  .grid{ display:grid; grid-template-columns: 1.5fr 1fr; gap:18px; align-items:start; }
+  @media (max-width:760px){ .grid{ grid-template-columns:1fr; } }
+
+  .card{ background: var(--surface); border:1px solid var(--border-soft); border-radius: var(--radius); padding:22px; animation: rise 0.5s ease both; position:relative; overflow:hidden; }
+  .card::before{ content:''; position:absolute; top:0; left:20px; right:20px; height:2px; background: linear-gradient(90deg, var(--accent), transparent 70%); opacity:0.6; }
+  .card + .card{ margin-top:18px; }
+  .card h2{ font-family: var(--font-display); font-size:14.5px; margin:0 0 4px; letter-spacing:0.2px; color: var(--text); display:flex; align-items:center; gap:6px; }
+  .card h2 .h2-right{ margin-left:auto; font-family: var(--font-mono); color: var(--teal); font-size:12px; font-weight:500; }
+  .card .sub{ font-size:12px; color: var(--text-muted); margin: 0 0 16px; }
+
+  /* ---------- info tooltip system ---------- */
+  .info-dot{
+    display:inline-flex; align-items:center; justify-content:center;
+    width:16px; height:16px; border-radius:50%; background: var(--surface-2);
+    border:1px solid var(--border-soft); color: var(--text-muted); font-size:10.5px;
+    font-family: var(--font-mono); cursor:pointer; flex-shrink:0; user-select:none;
+  }
+  .info-dot:hover{ color: var(--accent); border-color: var(--accent); }
+  [data-tip]{ cursor:pointer; }
+  .tip-popover{
+    position:fixed; max-width:240px; background: #262b40; color: var(--text);
+    border:1px solid var(--border); border-radius:10px; padding:10px 12px;
+    font-size:12.5px; line-height:1.5; z-index:1000; box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+    animation: tipIn 0.15s ease both;
+  }
+  @keyframes tipIn{ from{ opacity:0; transform: translateY(-4px); } to{ opacity:1; transform:none; } }
+
+  /* ---------- level ring ---------- */
+  .level-block{ display:flex; align-items:center; gap:18px; margin-bottom:6px; }
+  .ring-wrap{ position:relative; width:96px; height:96px; flex-shrink:0; }
+  .ring-wrap svg{ width:100%; height:100%; transform: rotate(-90deg); }
+  .ring-track{ fill:none; stroke: var(--bg-2); stroke-width:8; }
+  .ring-fill{ fill:none; stroke: var(--accent); stroke-width:8; stroke-linecap:round; transition: stroke-dashoffset 0.8s cubic-bezier(.2,.8,.2,1); }
+  .ring-center{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .ring-center .lvl-num{ font-family: var(--font-display); font-size:26px; font-weight:700; line-height:1; }
+  .ring-center .lvl-lbl{ font-size:9.5px; color: var(--text-muted); text-transform:uppercase; letter-spacing:0.5px; margin-top:2px; }
+  .level-info{ min-width:0; }
+  .level-info .li-total{ font-family: var(--font-mono); font-size:13px; color: var(--text); }
+  .level-info .li-next{ font-size:12px; color: var(--text-muted); margin-top:4px; }
+
+  .stat-row{ display:flex; gap:8px; margin-top:18px; flex-wrap:wrap; }
+  .stat-box{ flex:1 1 68px; min-width:68px; background: var(--bg-2); border:1px solid var(--border-soft); border-radius:12px; padding:10px 6px; text-align:center; transition: border-color 0.15s; }
+  .stat-box:hover{ border-color: var(--accent); }
+  .stat-box .num{ font-family: var(--font-mono); font-weight:600; font-size:17px; }
+  .stat-box .lbl{ font-size:9.5px; color: var(--text-muted); margin-top:2px; text-transform:uppercase; letter-spacing:0.3px; }
+  .amber-num{ color: var(--amber); }
+
+  .week-meta{ display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; font-size:12.5px; color: var(--text-muted); }
+  .week-meta b{ color: var(--text); font-family: var(--font-mono); font-weight:500; }
+
+  .metric-row{ padding:14px 0; }
+  .metric-row + .metric-row{ border-top:1px solid var(--border-soft); }
+  .metric-info{ display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px; gap:10px; }
+  .metric-name{ font-family: var(--font-display); font-size:14px; font-weight:600; }
+  .metric-frac{ font-family: var(--font-mono); font-size:12px; color: var(--text-muted); white-space:nowrap; }
+  .metric-bar-outer{ height:9px; border-radius:6px; background: var(--bg-2); border:1px solid var(--border-soft); overflow:hidden; margin-bottom:10px; }
+  .metric-bar-inner{ height:100%; border-radius:6px; background: linear-gradient(90deg, #5b4fd6, var(--accent)); transition: width 0.5s ease; }
+  .metric-bar-inner.done{ background: linear-gradient(90deg, var(--teal), #7ee8c9); }
+  .metric-add{ display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .metric-add label{ font-size:12px; color: var(--text-muted); }
+  .metric-input{ width:104px; background: var(--bg-2); border:1px solid var(--border-soft); color: var(--text); border-radius:10px; padding:10px 8px; font-family: var(--font-mono); font-size:16px; outline:none; text-align:center; height:44px; }
+  .metric-input:focus{ border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+  .result-panel{ margin-top:16px; background: var(--bg-2); border:1px solid var(--border-soft); border-radius:12px; padding:14px 16px; display:none; }
+  .result-panel.show{ display:block; animation: rise 0.4s ease both; }
+  .result-panel .rp-title{ font-family: var(--font-display); font-size:13.5px; color: var(--teal); margin-bottom:8px; display:flex; align-items:center; gap:6px; }
+  .result-panel .rp-line{ display:flex; justify-content:space-between; font-size:12.5px; color: var(--text-muted); padding:2px 0; }
+  .result-panel .rp-total{ display:flex; justify-content:space-between; font-family: var(--font-mono); font-weight:600; color: var(--accent); border-top:1px solid var(--border-soft); margin-top:6px; padding-top:8px; }
+  .result-panel .rp-badges{ margin-top:10px; display:flex; flex-wrap:wrap; gap:8px; }
+  .rp-badge{ font-size:11.5px; background: var(--accent-soft); border:1px solid var(--border); border-radius:16px; padding:4px 10px; }
+
+  .badge-grid{ display:grid; grid-template-columns: repeat(auto-fill, minmax(82px,1fr)); gap:10px; }
+  .badge{ background: var(--bg-2); border:1px solid var(--border-soft); border-radius:12px; padding:12px 6px; text-align:center; opacity:0.35; filter: grayscale(0.6); transition: border-color 0.15s; }
+  .badge:hover{ border-color: var(--accent); }
+  .badge.earned{ opacity:1; filter:none; border-color: var(--border); }
+  .badge .emoji{ font-size:20px; display:block; margin-bottom:6px; }
+  .badge .name{ font-size:10px; color: var(--text-muted); line-height:1.3; }
+  .badge.earned .name{ color: var(--text); }
+
+  .hof-grid{ display:grid; grid-template-columns: 1fr 1fr; gap:10px; }
+  @media (max-width:420px){ .hof-grid{ grid-template-columns:1fr; } }
+  .hof-item{ background: var(--bg-2); border:1px solid var(--border-soft); border-radius:12px; padding:12px; transition: border-color 0.15s; }
+  .hof-item:hover{ border-color: var(--accent); }
+  .hof-item .hof-cat{ font-size:10.5px; color: var(--text-muted); text-transform:uppercase; letter-spacing:0.3px; margin-bottom:6px; }
+  .hof-item .hof-winner{ font-family: var(--font-display); font-size:14.5px; font-weight:600; }
+  .hof-item .hof-val{ font-family: var(--font-mono); font-size:12px; color: var(--teal); }
+  .hof-item .hof-empty{ color: var(--text-muted); font-size:12.5px; }
+
+  .roster-row{ display:flex; align-items:center; gap:12px; padding:9px 6px; border-radius:10px; cursor:default; }
+  .roster-row.me{ background: var(--accent-soft); }
+  .roster-row + .roster-row{ border-top:1px solid var(--border-soft); }
+  .rank{ width:24px; text-align:center; font-family: var(--font-mono); color: var(--text-muted); font-size:12.5px; flex-shrink:0; }
+  .rank.medal{ font-size:15px; }
+  .avatar{ width:32px; height:32px; border-radius:50%; background: var(--surface-2); border:1px solid var(--border-soft); display:flex; align-items:center; justify-content:center; font-family: var(--font-display); font-size:12px; flex-shrink:0; }
+  .roster-info{ flex:1; min-width:0; }
+  .roster-info .rname{ font-size:13.5px; font-weight:600; }
+  .roster-info .rmeta{ font-size:11px; color: var(--text-muted); }
+  .roster-xp{ font-family: var(--font-mono); font-size:13px; color: var(--teal); text-align:right; flex-shrink:0; }
+  .roster-xp span{ display:block; font-size:9.5px; color: var(--text-muted); }
+
+  .audit-controls{ display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; gap:10px; flex-wrap:wrap; }
+  .audit-select{ background: var(--bg-2); border:1px solid var(--border-soft); color: var(--text); border-radius:9px; padding:8px 10px; font-family: var(--font-body); font-size:13px; outline:none; }
+  .audit-select:focus{ border-color: var(--accent); }
+  .audit-summary{ font-family: var(--font-mono); font-size:11.5px; color: var(--text-muted); }
+  .audit-scroll{ overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  table.audit-table{ width:100%; border-collapse:collapse; font-family: var(--font-mono); font-size:11.5px; min-width:640px; }
+  table.audit-table th{ text-align:center; font-size:9.5px; text-transform:uppercase; letter-spacing:0.3px; color: var(--text-muted); font-weight:500; padding:0 6px 8px; }
+  table.audit-table th:first-child{ text-align:left; }
+  table.audit-table td{ text-align:center; padding:7px 6px; border-top:1px solid var(--border-soft); white-space:nowrap; }
+  table.audit-table td:first-child{ text-align:left; font-family: var(--font-display); font-size:12.5px; font-weight:600; color: var(--text); }
+  table.audit-table tr.full-week{ background: rgba(55,214,168,0.06); }
+  table.audit-table tr.full-week td:first-child::after{ content:' 🏁'; }
+  .audit-cell{ display:inline-block; min-width:34px; }
+  .audit-cell.done{ color: var(--teal); font-weight:600; }
+  .audit-cell.partial{ color: var(--amber); }
+  .audit-cell.zero{ color: var(--text-muted); opacity:0.4; }
+  .audit-total{ font-weight:600; }
+  .audit-total.full{ color: var(--teal); }
+
+  .today-strip{ display:flex; flex-wrap:wrap; gap:8px; }
+  .today-chip{ display:flex; align-items:center; gap:6px; background: var(--bg-2); border:1px solid var(--border-soft); border-radius:20px; padding:6px 12px 6px 6px; font-size:12px; }
+  .today-chip .dot{ width:7px; height:7px; border-radius:50%; }
+  .today-chip.done .dot{ background: var(--teal); }
+  .today-chip.pending .dot{ background: var(--text-muted); opacity:0.5; }
+  .today-chip.done{ color: var(--text); }
+  .today-chip.pending{ color: var(--text-muted); }
+
+  .empty-note{ color: var(--text-muted); font-size:13px; text-align:center; padding:10px 0; }
+
+  @keyframes rise{ from{ opacity:0; transform: translateY(10px); } to{ opacity:1; transform:none; } }
+  @media (prefers-reduced-motion: reduce){ *{ animation:none !important; transition:none !important; } }
+
+  @media (max-width:480px){
+    body{ padding:20px 10px 48px; }
+    .card{ padding:16px 14px; border-radius:14px; }
+    .info-dot{ width:20px; height:20px; font-size:12px; }
+    .btn{ padding:15px 20px; font-size:15px; }
+    .ring-wrap{ width:80px; height:80px; }
+    .ring-center .lvl-num{ font-size:22px; }
+    .level-block{ gap:14px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div id="loading">
+    <div class="spinner"></div>
+    <div id="loading-text">Загружаем клуб…</div>
+  </div>
+
+  <div id="screen-join" style="display:none;">
+    <div class="banner-emblem">📚</div>
+    <h1>Клуб еженедельных квот</h1>
+    <p>Каждую неделю — квота по чтению. Заходите каждый день, добавляйте прогресс, закрывайте неделю на 100% и боритесь за титулы месяца.</p>
+    <div class="join-card">
+      <label for="name-input">Как вас называть?</label>
+      <input type="text" id="name-input" placeholder="Например, Аня" maxlength="24" autocomplete="off">
+      <div class="join-error" id="join-error"></div>
+      <button class="btn" id="join-btn">Войти</button>
+    </div>
+  </div>
+
+  <div id="screen-main">
+    <header class="top">
+      <div class="title-block">
+        <h1>Клуб еженедельных квот</h1>
+        <p>Еженедельные показатели чтения · опыт · стрики · зал славы</p>
+      </div>
+      <div class="whoami">
+        Вы вошли как <b id="whoami-name"></b>
+        <br><button class="switch-link" id="switch-user">Это не я</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div>
+        <div class="card">
+          <h2>Квест недели <span class="info-dot" data-tip="Здесь 8 показателей с фиксированной недельной целью. Добавляйте прогресс в любой день недели, сколько угодно раз — цифры суммируются. Счётчик справа показывает, сколько из 8 уже закрыто на 100%.">?</span><span class="h2-right" id="week-pct"></span></h2>
+          <div class="week-meta">
+            <span>Неделя: <b id="week-range"></b></span>
+            <span id="week-days-left"></span>
+          </div>
+          <div id="metric-list"></div>
+          <button class="btn" id="submit-progress">Записать прогресс дня</button>
+          <div class="join-error" id="progress-error"></div>
+          <div class="result-panel" id="result-panel"></div>
+        </div>
+
+        <div class="card">
+          <h2>Отряд сегодня <span class="info-dot" data-tip="Показывает, кто из участников уже отмечал прогресс сегодня, а кто ещё нет. Обновляется у всех сразу.">?</span></h2>
+          <div class="today-strip" id="today-strip"></div>
+        </div>
+
+        <div class="card">
+          <h2>Проверка недели <span class="info-dot" data-tip="Для каждого участника показывает процент выполнения по каждому из 8 показателей за выбранную неделю. Зелёное — закрыто на 100%+, жёлтое — есть прогресс, серое — ещё 0. Строка с 🏁 — неделя закрыта полностью.">?</span></h2>
+          <div class="audit-controls">
+            <select class="audit-select" id="audit-week-select"></select>
+            <span class="audit-summary" id="audit-summary"></span>
+          </div>
+          <div class="audit-scroll">
+            <table class="audit-table" id="audit-table"></table>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h2>Ваш прогресс <span class="info-dot" data-tip="Уровень растёт от общего XP за всё время: каждые 500 XP — новый уровень. Уровень и общий XP никогда не сгорают, даже если вы пропустите день или неделю.">?</span></h2>
+          <div class="level-block">
+            <div class="ring-wrap">
+              <svg viewBox="0 0 100 100">
+                <circle class="ring-track" cx="50" cy="50" r="42"></circle>
+                <circle class="ring-fill" id="ring-fill" cx="50" cy="50" r="42" stroke-dasharray="263.9" stroke-dashoffset="263.9"></circle>
+              </svg>
+              <div class="ring-center">
+                <div class="lvl-num" id="level-num">1</div>
+                <div class="lvl-lbl">уровень</div>
+              </div>
+            </div>
+            <div class="level-info">
+              <div class="li-total" id="level-sub">0 XP всего</div>
+              <div class="li-next" id="xp-need">до след. уровня</div>
+            </div>
+          </div>
+          <div class="stat-row">
+            <div class="stat-box" data-tip="Сколько дней подряд вы сегодня отмечали прогресс. Пропустили день — стрик обнуляется."><div class="num amber-num" id="stat-streak">0</div><div class="lbl">🔥 дней</div></div>
+            <div class="stat-box" data-tip="Ваш самый длинный дневной стрик за всё время. Не сгорает, даже если текущий стрик прервётся."><div class="num" id="stat-best">0</div><div class="lbl">рекорд</div></div>
+            <div class="stat-box" data-tip="Сколько недель подряд вы закрывали ВСЕ 8 показателей на 100%. Провалили неделю — счётчик обнуляется."><div class="num" id="stat-weekstreak">0</div><div class="lbl">нед. подряд</div></div>
+            <div class="stat-box" data-tip="Сколько недель за всё время вы закрыли на 100% — накопительный счётчик, никогда не сгорает."><div class="num" id="stat-weeksclosed">0</div><div class="lbl">всего закрыто</div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Зал славы <span class="info-dot" data-tip="4 номинации только за текущий месяц. 1-го числа всё обнуляется — и начинается новая гонка за титулы.">?</span></h2>
+          <p class="sub" id="hof-month-label"></p>
+          <div class="hof-grid" id="hof-grid"></div>
+        </div>
+
+        <div class="card">
+          <h2>Общий рейтинг <span class="info-dot" data-tip="Рейтинг по XP за всё время. Место здесь никогда не сгорает, в отличие от зала славы месяца.">?</span></h2>
+          <p class="sub">За всё время</p>
+          <div id="roster-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  const METRICS = [
+    { id:'kk',   label:'КК',    unit:'стр.', target:20 },
+    { id:'dj',   label:'Дж',    unit:'стр.', target:100 },
+    { id:'r',    label:'Р',     unit:'стр.', target:10 },
+    { id:'book', label:'Книга', unit:'стр.', target:20 },
+    { id:'or',   label:'Ор',    unit:'раз',  target:1 },
+    { id:'tah',  label:'Тах',   unit:'раз',  target:2 },
+    { id:'is',   label:'И/С',   unit:'раз',  target:1000 },
+    { id:'nn',   label:'НН',    unit:'раз',  target:7 },
+  ];
+  const PAGE_METRICS = ['kk','dj','r','book'];
+
+  const BADGES = [
+    { id:'first_log',    emoji:'🗡️', name:'Первый шаг',      desc:'Отметьте прогресс хотя бы один раз.', check:m=>m.entriesCount>=1 },
+    { id:'streak_3',     emoji:'🔥', name:'Разгон',           desc:'Держите дневной стрик 3 дня подряд.', check:m=>m.longestStreak>=3 },
+    { id:'streak_7',     emoji:'⚡', name:'Неделя огня',      desc:'Держите дневной стрик 7 дней подряд.', check:m=>m.longestStreak>=7 },
+    { id:'week_closed',  emoji:'🏁', name:'Неделя закрыта',   desc:'Закройте все 8 показателей за одну неделю на 100%.', check:m=>m.closedWeeks.length>=1 },
+    { id:'month_perfect',emoji:'👑', name:'Идеальный месяц',  desc:'4 недели подряд закрыты на 100%.', check:m=>m.longestWeekStreak>=4 },
+    { id:'xp_1000',      emoji:'⭐', name:'1000 XP',          desc:'Наберите 1000 XP за всё время.', check:m=>m.totalXP>=1000 },
+    { id:'xp_5000',      emoji:'💎', name:'5000 XP',          desc:'Наберите 5000 XP за всё время.', check:m=>m.totalXP>=5000 },
+  ];
+
+  let currentName = null;
+  let currentMember = null;
+
+  // ---------- date helpers ----------
+  function toLocalISO(d){ const off=d.getTimezoneOffset(); const l=new Date(d.getTime()-off*60000); return l.toISOString().slice(0,10); }
+  function todayStr(){ return toLocalISO(new Date()); }
+  function yesterdayStr(){ const d=new Date(); d.setDate(d.getDate()-1); return toLocalISO(d); }
+  function mondayOf(d){ const c=new Date(d); const day=c.getDay(); const diff = day===0?-6:1-day; c.setDate(c.getDate()+diff); c.setHours(0,0,0,0); return c; }
+  function weekKeyOf(d=new Date()){ return toLocalISO(mondayOf(d)); }
+  function prevWeekKey(weekKey){ const d=new Date(weekKey+'T00:00:00'); d.setDate(d.getDate()-7); return toLocalISO(d); }
+  function weekRangeLabel(weekKey){
+    const start = new Date(weekKey+'T00:00:00'); const end = new Date(start); end.setDate(end.getDate()+6);
+    const fmt = d=>d.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'});
+    return fmt(start)+' – '+fmt(end);
+  }
+  function monthKeyOf(d=new Date()){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
+  function monthLabel(monthKey){
+    const [y,m] = monthKey.split('-').map(Number);
+    const d = new Date(y, m-1, 1);
+    return d.toLocaleDateString('ru-RU',{month:'long', year:'numeric'});
+  }
+
+  // ---------- storage (Firebase Realtime Database, no account needed) ----------
+  // Один раз укажи сюда адрес своей базы (см. инструкцию — Firebase Console → Realtime Database).
+  const FIREBASE_URL = 'https://tracker-e1881-default-rtdb.asia-southeast1.firebasedatabase.app';
+
+  function keySafe(name){ return String(name).replace(/[.#$\[\]\/]/g, '_'); }
+
+  async function fbGet(path){
+    try{
+      const res = await fetch(FIREBASE_URL + '/' + path + '.json');
+      if(!res.ok) return null;
+      return await res.json();
+    }catch(e){ console.error('fb get failed', e); return null; }
+  }
+  async function fbSet(path, value){
+    try{
+      const res = await fetch(FIREBASE_URL + '/' + path + '.json', {
+        method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(value)
+      });
+      return res.ok;
+    }catch(e){ console.error('fb set failed', e); return false; }
+  }
+
+  function getLocalProfile(){
+    try{ const v = localStorage.getItem('rt-profile'); return v ? JSON.parse(v) : null; }catch(e){ return null; }
+  }
+  function setLocalProfile(name){
+    try{ localStorage.setItem('rt-profile', JSON.stringify({name})); }catch(e){}
+  }
+  function clearLocalProfile(){
+    try{ localStorage.removeItem('rt-profile'); }catch(e){}
+  }
+
+  function newMember(name){
+    return { name, totalXP:0, currentStreak:0, longestStreak:0, lastDate:null, badges:[],
+             entriesCount:0, weekStreak:0, longestWeekStreak:0, closedWeeks:[] };
+  }
+  function newMonthly(name){
+    return { name, monthlyXP:0, weeksClosed:0, pagesTotal:0, bestStreak:0, loggedWeeks:[] };
+  }
+  function zeroProgress(){ const p = {}; METRICS.forEach(m=>p[m.id]=0); return p; }
+
+  async function getMember(name){ return (await fbGet('members/'+keySafe(name))) || newMember(name); }
+  async function saveMember(m){ return fbSet('members/'+keySafe(m.name), m); }
+  async function getMonthly(name, monthKey){ return (await fbGet('monthly/'+monthKey+'/'+keySafe(name))) || newMonthly(name); }
+  async function saveMonthly(monthKey, rec){ return fbSet('monthly/'+monthKey+'/'+keySafe(rec.name), rec); }
+  async function getProgress(name, weekKey){ return (await fbGet('progress/'+keySafe(name)+'/'+weekKey)) || zeroProgress(); }
+  async function saveProgress(name, weekKey, prog){ return fbSet('progress/'+keySafe(name)+'/'+weekKey, prog); }
+
+  async function listAllMembers(){
+    const obj = await fbGet('members');
+    if(!obj) return [];
+    return Object.values(obj).filter(Boolean).sort((a,b)=>b.totalXP-a.totalXP);
+  }
+  async function listMonthly(monthKey){
+    const obj = await fbGet('monthly/'+monthKey);
+    if(!obj) return [];
+    return Object.values(obj).filter(Boolean);
+  }
+
+  function levelOf(xp){ return Math.floor(xp/500)+1; }
+  function esc(s){ return (s||'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+  // ---------- tooltips ----------
+  const RING_CIRC = 2*Math.PI*42;
+  function closeAllTips(){ document.querySelectorAll('.tip-popover').forEach(t=>t.remove()); }
+  function openTip(anchor){
+    const tip = document.createElement('div');
+    tip.className = 'tip-popover';
+    tip.textContent = anchor.getAttribute('data-tip');
+    document.body.appendChild(tip);
+    const rect = anchor.getBoundingClientRect();
+    let left = rect.left;
+    let top = rect.bottom + 8;
+    tip.style.top = top+'px';
+    tip.style.left = left+'px';
+    requestAnimationFrame(()=>{
+      const tw = tip.offsetWidth, th = tip.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
+      let l = left;
+      if(l+tw+10>vw) l = vw-tw-10;
+      if(l<10) l=10;
+      tip.style.left = l+'px';
+      if(top+th+10>vh) tip.style.top = (rect.top-th-8)+'px';
+    });
+  }
+  document.addEventListener('click', e=>{
+    const el = e.target.closest('[data-tip]');
+    if(el){
+      e.stopPropagation();
+      const already = el.getAttribute('data-tip-open')==='1';
+      document.querySelectorAll('[data-tip-open]').forEach(x=>x.removeAttribute('data-tip-open'));
+      closeAllTips();
+      if(!already){ openTip(el); el.setAttribute('data-tip-open','1'); }
+    } else if(!e.target.closest('.tip-popover')){
+      closeAllTips();
+      document.querySelectorAll('[data-tip-open]').forEach(x=>x.removeAttribute('data-tip-open'));
+    }
+  });
+  window.addEventListener('scroll', closeAllTips, true);
+
+  // ---------- render: progress panel ----------
+  function renderProgress(m){
+    const lvl = levelOf(m.totalXP);
+    const into = m.totalXP % 500;
+    const frac = into/500;
+    document.getElementById('level-num').textContent = lvl;
+    document.getElementById('level-sub').textContent = m.totalXP + ' XP всего';
+    document.getElementById('xp-need').textContent = into+'/500 · ещё '+(500-into)+' XP до '+(lvl+1)+' уровня';
+    document.getElementById('ring-fill').setAttribute('stroke-dasharray', RING_CIRC.toFixed(1));
+    document.getElementById('ring-fill').setAttribute('stroke-dashoffset', (RING_CIRC*(1-frac)).toFixed(1));
+    document.getElementById('stat-streak').textContent = m.currentStreak;
+    document.getElementById('stat-best').textContent = m.longestStreak;
+    document.getElementById('stat-weekstreak').textContent = m.weekStreak;
+    document.getElementById('stat-weeksclosed').textContent = m.closedWeeks.length;
+  }
+
+  function renderBadges(m){
+    const grid = document.getElementById('badge-grid');
+    if(!grid) return;
+    grid.innerHTML = BADGES.map(b=>{
+      const earned = m.badges.includes(b.id);
+      const tip = b.name + ' — ' + b.desc + (earned ? ' (получено)' : ' (пока не получено)');
+      return '<div class="badge'+(earned?' earned':'')+'" data-tip="'+esc(tip)+'"><span class="emoji">'+b.emoji+'</span><span class="name">'+esc(b.name)+'</span></div>';
+    }).join('');
+  }
+
+  // ---------- render: weekly metric form ----------
+  let progressCache = null;
+
+  function metricRowHtml(metric, current){
+    const pct = Math.min(100, Math.round(current/metric.target*100));
+    const done = current >= metric.target;
+    return `
+      <div class="metric-row">
+        <div class="metric-info">
+          <span class="metric-name">${metric.label}</span>
+          <span class="metric-frac">${current}/${metric.target} ${metric.unit}</span>
+        </div>
+        <div class="metric-bar-outer"><div class="metric-bar-inner${done?' done':''}" style="width:${pct}%"></div></div>
+        <div class="metric-add">
+          <label for="in-${metric.id}">Добавить сегодня</label>
+          <input type="number" inputmode="numeric" pattern="[0-9]*" id="in-${metric.id}" class="metric-input" min="0" data-metric="${metric.id}" placeholder="0">
+        </div>
+      </div>`;
+  }
+
+  async function renderWeekArea(){
+    const weekKey = weekKeyOf();
+    progressCache = await getProgress(currentName, weekKey);
+    document.getElementById('week-range').textContent = weekRangeLabel(weekKey);
+    const dow = (new Date().getDay()+6)%7;
+    const daysLeft = 6-dow;
+    document.getElementById('week-days-left').textContent = daysLeft===0 ? 'Последний день недели' : ('До конца недели: '+daysLeft+' дн.');
+    const doneCount = METRICS.filter(m=>progressCache[m.id]>=m.target).length;
+    document.getElementById('week-pct').textContent = doneCount+'/'+METRICS.length+' закрыто';
+    document.getElementById('metric-list').innerHTML = METRICS.map(m=>metricRowHtml(m, progressCache[m.id]||0)).join('');
+  }
+
+  async function onSubmitProgress(){
+    const errBox = document.getElementById('progress-error');
+    errBox.textContent = '';
+    const added = {};
+    let anyAdded = false;
+    METRICS.forEach(m=>{
+      const el = document.querySelector('.metric-input[data-metric="'+m.id+'"]');
+      const v = Math.max(0, parseInt(el.value,10) || 0);
+      added[m.id] = v;
+      if(v>0) anyAdded = true;
+    });
+    if(!anyAdded){ errBox.textContent = 'Добавьте прогресс хотя бы по одному показателю.'; return; }
+
+    const today = todayStr();
+    const weekKey = weekKeyOf();
+    const monthKey = monthKeyOf();
+    const m = currentMember;
+    const progress = progressCache;
+    const monthly = await getMonthly(currentName, monthKey);
+
+    let xpGain = 0;
+    const breakdown = [];
+    METRICS.forEach(metric=>{
+      const a = added[metric.id];
+      if(a>0){
+        const oldVal = progress[metric.id]||0;
+        const newVal = oldVal + a;
+        const cap = metric.target*1.2;
+        const gain = Math.round((Math.min(newVal,cap)-Math.min(oldVal,cap))/metric.target*100);
+        xpGain += gain;
+        progress[metric.id] = newVal;
+        breakdown.push({label:metric.label, added:a, gain});
+        if(PAGE_METRICS.includes(metric.id)) monthly.pagesTotal += a;
+      }
+    });
+
+    let dailyBonus = 0;
+    if(m.lastDate !== today){
+      if(m.lastDate === yesterdayStr()) m.currentStreak += 1; else m.currentStreak = 1;
+      m.longestStreak = Math.max(m.longestStreak, m.currentStreak);
+      m.lastDate = today;
+      m.entriesCount += 1;
+      dailyBonus = Math.min(m.currentStreak,10)*10;
+      xpGain += dailyBonus;
+    }
+    monthly.bestStreak = Math.max(monthly.bestStreak||0, m.currentStreak);
+    if(!monthly.loggedWeeks.includes(weekKey)) monthly.loggedWeeks.push(weekKey);
+
+    let closeBonus = 0, weekClosedNow = false;
+    const allDone = METRICS.every(mt => (progress[mt.id]||0) >= mt.target);
+    if(allDone && !m.closedWeeks.includes(weekKey)){
+      m.closedWeeks.push(weekKey);
+      const prevKey = prevWeekKey(weekKey);
+      m.weekStreak = m.closedWeeks.includes(prevKey) ? m.weekStreak+1 : 1;
+      m.longestWeekStreak = Math.max(m.longestWeekStreak, m.weekStreak);
+      closeBonus = 150 + 20*Math.min(m.weekStreak-1,5);
+      xpGain += closeBonus;
+      monthly.weeksClosed += 1;
+      weekClosedNow = true;
+    }
+
+    m.totalXP += xpGain;
+    monthly.monthlyXP += xpGain;
+
+    const newlyEarned = BADGES.filter(b => b.check(m) && !m.badges.includes(b.id));
+    newlyEarned.forEach(b=>m.badges.push(b.id));
+
+    await saveProgress(currentName, weekKey, progress);
+    await saveMember(m);
+    await saveMonthly(monthKey, monthly);
+
+    renderProgress(m);
+    renderBadges(m);
+    await renderWeekArea();
+    document.querySelectorAll('.metric-input').forEach(el=>el.value='');
+
+    const panel = document.getElementById('result-panel');
+    let html = '<div class="rp-title">✅ Прогресс записан</div>';
+    breakdown.forEach(b=>{ html += `<div class="rp-line"><span>${esc(b.label)} +${b.added}</span><span>+${b.gain} XP</span></div>`; });
+    if(dailyBonus>0) html += `<div class="rp-line"><span>Бонус за дневной стрик 🔥${m.currentStreak}</span><span>+${dailyBonus} XP</span></div>`;
+    if(weekClosedNow) html += `<div class="rp-line"><span>🏁 Неделя закрыта полностью!</span><span>+${closeBonus} XP</span></div>`;
+    html += `<div class="rp-total"><span>Итого</span><span>+${xpGain} XP</span></div>`;
+    if(newlyEarned.length){
+      html += '<div class="rp-badges">' + newlyEarned.map(b=>'<span class="rp-badge">'+b.emoji+' '+esc(b.name)+'</span>').join('') + '</div>';
+    }
+    panel.innerHTML = html;
+    panel.classList.add('show');
+
+    const members = await renderRoster();
+    renderTodayStrip(members);
+    await renderHallOfFame();
+    const auditSel = document.getElementById('audit-week-select');
+    if(auditSel && auditSel.value) await renderAudit(auditSel.value);
+  }
+
+  // ---------- roster / today / hall of fame ----------
+  async function renderRoster(){
+    const list = document.getElementById('roster-list');
+    const members = await listAllMembers();
+    if(members.length===0){ list.innerHTML = '<div class="empty-note">Пока никто не начал. Будьте первым!</div>'; return members; }
+    const medals = ['🥇','🥈','🥉'];
+    list.innerHTML = members.map((m,i)=>{
+      const isMe = m.name===currentName;
+      const rank = i<3 ? '<span class="rank medal">'+medals[i]+'</span>' : '<span class="rank">'+(i+1)+'</span>';
+      return '<div class="roster-row'+(isMe?' me':'')+'">'
+        + rank
+        + '<div class="avatar">'+esc(m.name.slice(0,2).toUpperCase())+'</div>'
+        + '<div class="roster-info"><div class="rname">'+esc(m.name)+(isMe?' (вы)':'')+'</div>'
+        + '<div class="rmeta">Ур. '+levelOf(m.totalXP)+' · 🔥'+m.currentStreak+' · 🏁'+m.closedWeeks.length+'</div></div>'
+        + '<div class="roster-xp">'+m.totalXP+'<span>XP</span></div>'
+        + '</div>';
+    }).join('');
+    return members;
+  }
+
+  function renderTodayStrip(members){
+    const strip = document.getElementById('today-strip');
+    const today = todayStr();
+    if(!members || members.length===0){ strip.innerHTML=''; return; }
+    strip.innerHTML = members.map(m=>{
+      const done = m.lastDate === today;
+      return '<div class="today-chip '+(done?'done':'pending')+'"><span class="dot"></span>'+esc(m.name)+(done?' ✓':'…')+'</div>';
+    }).join('');
+  }
+
+  function buildWeekOptions(count){
+    const opts = [];
+    let wk = weekKeyOf();
+    for(let i=0;i<count;i++){
+      opts.push(wk);
+      wk = prevWeekKey(wk);
+    }
+    return opts;
+  }
+
+  function populateAuditSelect(){
+    const sel = document.getElementById('audit-week-select');
+    const weeks = buildWeekOptions(10);
+    const thisWeek = weekKeyOf();
+    sel.innerHTML = weeks.map((wk,i)=>{
+      const label = (wk===thisWeek ? 'Текущая · ' : '') + weekRangeLabel(wk);
+      return `<option value="${wk}">${label}</option>`;
+    }).join('');
+  }
+
+  async function renderAudit(weekKey){
+    const table = document.getElementById('audit-table');
+    const summary = document.getElementById('audit-summary');
+    const members = await listAllMembers();
+    if(members.length===0){
+      table.innerHTML = '';
+      summary.textContent = '';
+      return;
+    }
+    const rows = await Promise.all(members.map(async m=>{
+      const prog = await getProgress(m.name, weekKey);
+      const doneCount = METRICS.filter(mt => (prog[mt.id]||0) >= mt.target).length;
+      return { name: m.name, prog, doneCount };
+    }));
+    rows.sort((a,b)=> b.doneCount - a.doneCount);
+
+    const closedCount = rows.filter(r=>r.doneCount===METRICS.length).length;
+    summary.textContent = closedCount + ' из ' + rows.length + ' закрыли неделю полностью';
+
+    const head = '<tr><th>Участник</th>' + METRICS.map(m=>'<th>'+esc(m.label)+'</th>').join('') + '<th>Итого</th></tr>';
+    const body = rows.map(r=>{
+      const cells = METRICS.map(m=>{
+        const val = r.prog[m.id]||0;
+        const pct = Math.round(val/m.target*100);
+        const cls = val>=m.target ? 'done' : (val>0 ? 'partial' : 'zero');
+        const tip = m.label+': '+val+'/'+m.target+' '+m.unit+' ('+pct+'%)';
+        return '<td data-tip="'+esc(tip)+'"><span class="audit-cell '+cls+'">'+pct+'%</span></td>';
+      }).join('');
+      const totalCls = r.doneCount===METRICS.length ? 'audit-total full' : 'audit-total';
+      return '<tr class="'+(r.doneCount===METRICS.length?'full-week':'')+'"><td>'+esc(r.name)+'</td>'+cells+'<td class="'+totalCls+'">'+r.doneCount+'/'+METRICS.length+'</td></tr>';
+    }).join('');
+    table.innerHTML = head + body;
+  }
+
+  async function renderHallOfFame(){
+    const monthKey = monthKeyOf();
+    document.getElementById('hof-month-label').textContent = monthLabel(monthKey);
+    const recs = await listMonthly(monthKey);
+    const cats = [
+      { key:'monthlyXP', label:'👑 Чемпион месяца', suffix:' XP' },
+      { key:'pagesTotal', label:'📚 Книжный червь', suffix:' стр.' },
+      { key:'weeksClosed', label:'🎯 Точность', suffix:' нед.' },
+      { key:'bestStreak', label:'🔥 Железная воля', suffix:' дн.' },
+    ];
+    const grid = document.getElementById('hof-grid');
+    grid.innerHTML = cats.map(c=>{
+      const sorted = [...recs].filter(r=>r[c.key]>0).sort((a,b)=>b[c.key]-a[c.key]);
+      if(sorted.length===0){
+        return `<div class="hof-item"><div class="hof-cat">${c.label}</div><div class="hof-empty">Пока никого</div></div>`;
+      }
+      const top = sorted[0];
+      return `<div class="hof-item"><div class="hof-cat">${c.label}</div><div class="hof-winner">${esc(top.name)}</div><div class="hof-val">${top[c.key]}${c.suffix}</div></div>`;
+    }).join('');
+  }
+
+  // ---------- init ----------
+  async function initMain(){
+    document.getElementById('whoami-name').textContent = currentName;
+    currentMember = await getMember(currentName);
+    renderProgress(currentMember);
+    renderBadges(currentMember);
+    await renderWeekArea();
+    const members = await renderRoster();
+    renderTodayStrip(members);
+    await renderHallOfFame();
+    populateAuditSelect();
+    await renderAudit(weekKeyOf());
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('screen-join').style.display = 'none';
+    document.getElementById('screen-main').style.display = 'block';
+  }
+
+  function showJoin(){
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('screen-main').style.display = 'none';
+    document.getElementById('screen-join').style.display = 'block';
+    document.getElementById('name-input').focus();
+  }
+
+  document.getElementById('join-btn').addEventListener('click', async ()=>{
+    const val = document.getElementById('name-input').value.trim();
+    const err = document.getElementById('join-error');
+    if(!val){ err.textContent = 'Введите имя.'; return; }
+    if(val.length>24){ err.textContent = 'Слишком длинное имя.'; return; }
+    err.textContent = '';
+    currentName = val;
+    setLocalProfile(val);
+    document.getElementById('loading-text').textContent = 'Готовим прогресс…';
+    document.getElementById('loading').style.display = 'flex';
+    document.getElementById('screen-join').style.display = 'none';
+    await initMain();
+  });
+  document.getElementById('name-input').addEventListener('keydown', e=>{ if(e.key==='Enter') document.getElementById('join-btn').click(); });
+  document.getElementById('submit-progress').addEventListener('click', onSubmitProgress);
+  document.getElementById('audit-week-select').addEventListener('change', e=>{ renderAudit(e.target.value); });
+
+  document.getElementById('switch-user').addEventListener('click', ()=>{
+    clearLocalProfile();
+    currentName = null; currentMember = null;
+    document.getElementById('name-input').value = '';
+    showJoin();
+  });
+
+  (async function boot(){
+    if(FIREBASE_URL.indexOf('YOUR-PROJECT-ID')!==-1){
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('screen-join').style.display = 'block';
+      document.getElementById('screen-join').innerHTML =
+        '<div class="banner-emblem">🛠️</div><h1>Нужна настройка</h1>' +
+        '<p>Открой файл трекера в редакторе, найди строку <code>const FIREBASE_URL</code> в самом начале блока &lt;script&gt; и вставь туда адрес своей базы Firebase Realtime Database. После этого сохрани файл и обнови страницу.</p>';
+      return;
+    }
+    const profile = getLocalProfile();
+    if(profile && profile.name){ currentName = profile.name; await initMain(); }
+    else { showJoin(); }
+  })();
+})();
+</script>
+</body>
+</html>
