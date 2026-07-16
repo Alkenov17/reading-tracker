@@ -403,22 +403,42 @@
   }
   function zeroProgress(){ const p = {}; METRICS.forEach(m=>p[m.id]=0); return p; }
 
-  async function getMember(name){ return (await fbGet('members/'+keySafe(name))) || newMember(name); }
+  // Firebase не хранит пустые массивы/объекты — при чтении такие поля будут undefined.
+  // Эти функции всегда возвращают полный, безопасный набор полей.
+  function normalizeMember(raw, name){
+    const base = newMember(name || (raw && raw.name) || '');
+    return Object.assign({}, base, raw||{}, {
+      badges: (raw && raw.badges) || [],
+      closedWeeks: (raw && raw.closedWeeks) || []
+    });
+  }
+  function normalizeMonthly(raw, name){
+    const base = newMonthly(name || (raw && raw.name) || '');
+    return Object.assign({}, base, raw||{}, {
+      loggedWeeks: (raw && raw.loggedWeeks) || []
+    });
+  }
+  function normalizeProgress(raw){
+    const base = zeroProgress();
+    return Object.assign({}, base, raw||{});
+  }
+
+  async function getMember(name){ const raw = await fbGet('members/'+keySafe(name)); return normalizeMember(raw, name); }
   async function saveMember(m){ return fbSet('members/'+keySafe(m.name), m); }
-  async function getMonthly(name, monthKey){ return (await fbGet('monthly/'+monthKey+'/'+keySafe(name))) || newMonthly(name); }
+  async function getMonthly(name, monthKey){ const raw = await fbGet('monthly/'+monthKey+'/'+keySafe(name)); return normalizeMonthly(raw, name); }
   async function saveMonthly(monthKey, rec){ return fbSet('monthly/'+monthKey+'/'+keySafe(rec.name), rec); }
-  async function getProgress(name, weekKey){ return (await fbGet('progress/'+keySafe(name)+'/'+weekKey)) || zeroProgress(); }
+  async function getProgress(name, weekKey){ const raw = await fbGet('progress/'+keySafe(name)+'/'+weekKey); return normalizeProgress(raw); }
   async function saveProgress(name, weekKey, prog){ return fbSet('progress/'+keySafe(name)+'/'+weekKey, prog); }
 
   async function listAllMembers(){
     const obj = await fbGet('members');
     if(!obj) return [];
-    return Object.values(obj).filter(Boolean).sort((a,b)=>b.totalXP-a.totalXP);
+    return Object.values(obj).filter(Boolean).map(r=>normalizeMember(r)).sort((a,b)=>b.totalXP-a.totalXP);
   }
   async function listMonthly(monthKey){
     const obj = await fbGet('monthly/'+monthKey);
     if(!obj) return [];
-    return Object.values(obj).filter(Boolean);
+    return Object.values(obj).filter(Boolean).map(r=>normalizeMonthly(r));
   }
 
   function levelOf(xp){ return Math.floor(xp/500)+1; }
