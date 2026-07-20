@@ -247,13 +247,13 @@
     <div class="grid">
       <div>
         <div class="card">
-          <h2>Квест недели <span class="info-dot" data-tip="Здесь 8 показателей с фиксированной недельной целью. Добавляйте прогресс в любой день недели, сколько угодно раз — цифры суммируются. Счётчик справа показывает, сколько из 8 уже закрыто на 100%.">?</span><span class="h2-right" id="week-pct"></span></h2>
+          <h2>Квест недели <span class="info-dot" data-tip="8 показателей с фиксированной недельной целью. Поле «Сегодня» — сколько вы сделали именно сегодня; можно менять его в течение дня хоть много раз, ошиблись — просто исправьте цифру и нажмите кнопку заново, всё пересчитается (в том числе XP, если убавите). Счётчик справа — сколько из 8 закрыто на 100% за неделю.">?</span><span class="h2-right" id="week-pct"></span></h2>
           <div class="week-meta">
             <span>Неделя: <b id="week-range"></b></span>
             <span id="week-days-left"></span>
           </div>
           <div id="metric-list"></div>
-          <button class="btn" id="submit-progress">Записать прогресс дня</button>
+          <button class="btn" id="submit-progress">Сохранить сегодняшний прогресс</button>
           <div class="join-error" id="progress-error"></div>
           <div class="result-panel" id="result-panel"></div>
         </div>
@@ -510,10 +510,14 @@
     }).join('');
   }
 
+  async function getDaily(name, date){ const raw = await fbGet('daily/'+keySafe(name)+'/'+date); return normalizeProgress(raw); }
+  async function saveDaily(name, date, obj){ return fbSet('daily/'+keySafe(name)+'/'+date, obj); }
+
   // ---------- render: weekly metric form ----------
   let progressCache = null;
+  let dailyCache = null;
 
-  function metricRowHtml(metric, current){
+  function metricRowHtml(metric, current, todayVal){
     const pct = Math.min(100, Math.round(current/metric.target*100));
     const done = current >= metric.target;
     return `
@@ -524,62 +528,62 @@
         </div>
         <div class="metric-bar-outer"><div class="metric-bar-inner${done?' done':''}" style="width:${pct}%"></div></div>
         <div class="metric-add">
-          <label for="in-${metric.id}">Добавить сегодня</label>
-          <input type="number" inputmode="numeric" pattern="[0-9]*" id="in-${metric.id}" class="metric-input" min="0" data-metric="${metric.id}" placeholder="0">
+          <label for="in-${metric.id}">Сегодня</label>
+          <input type="number" inputmode="numeric" pattern="[0-9]*" id="in-${metric.id}" class="metric-input" min="0" data-metric="${metric.id}" value="${todayVal||''}" placeholder="0">
         </div>
       </div>`;
   }
 
   async function renderWeekArea(){
     const weekKey = weekKeyOf();
+    const today = todayStr();
     progressCache = await getProgress(currentName, weekKey);
+    dailyCache = await getDaily(currentName, today);
     document.getElementById('week-range').textContent = weekRangeLabel(weekKey);
     const dow = (new Date().getDay()+6)%7;
     const daysLeft = 6-dow;
     document.getElementById('week-days-left').textContent = daysLeft===0 ? 'Последний день недели' : ('До конца недели: '+daysLeft+' дн.');
     const doneCount = METRICS.filter(m=>progressCache[m.id]>=m.target).length;
     document.getElementById('week-pct').textContent = doneCount+'/'+METRICS.length+' закрыто';
-    document.getElementById('metric-list').innerHTML = METRICS.map(m=>metricRowHtml(m, progressCache[m.id]||0)).join('');
+    document.getElementById('metric-list').innerHTML = METRICS.map(m=>metricRowHtml(m, progressCache[m.id]||0, dailyCache[m.id]||0)).join('');
   }
 
   async function onSubmitProgress(){
     const errBox = document.getElementById('progress-error');
     errBox.textContent = '';
-    const added = {};
-    let anyAdded = false;
+    const newToday = {};
     METRICS.forEach(m=>{
       const el = document.querySelector('.metric-input[data-metric="'+m.id+'"]');
-      const v = Math.max(0, parseInt(el.value,10) || 0);
-      added[m.id] = v;
-      if(v>0) anyAdded = true;
+      newToday[m.id] = Math.max(0, parseInt(el.value,10) || 0);
     });
-    if(!anyAdded){ errBox.textContent = 'Добавьте прогресс хотя бы по одному показателю.'; return; }
 
     const today = todayStr();
     const weekKey = weekKeyOf();
     const monthKey = monthKeyOf();
     const m = currentMember;
     const progress = progressCache;
+    const oldToday = dailyCache;
     const monthly = await getMonthly(currentName, monthKey);
 
     let xpGain = 0;
     const breakdown = [];
     METRICS.forEach(metric=>{
-      const a = added[metric.id];
-      if(a>0){
-        const oldVal = progress[metric.id]||0;
-        const newVal = oldVal + a;
+      const delta = newToday[metric.id] - (oldToday[metric.id]||0);
+      if(delta !== 0){
+        const oldWeekVal = progress[metric.id]||0;
+        const newWeekVal = Math.max(0, oldWeekVal + delta);
         const cap = metric.target*1.2;
-        const gain = Math.round((Math.min(newVal,cap)-Math.min(oldVal,cap))/metric.target*100);
+        const gain = Math.round((Math.min(newWeekVal,cap)-Math.min(oldWeekVal,cap))/metric.target*100);
         xpGain += gain;
-        progress[metric.id] = newVal;
-        breakdown.push({label:metric.label, added:a, gain});
-        if(PAGE_METRICS.includes(metric.id)) monthly.pagesTotal += a;
+        progress[metric.id] = newWeekVal;
+        breakdown.push({label:metric.label, delta, gain});
+        if(PAGE_METRICS.includes(metric.id)) monthly.pagesTotal = Math.max(0, (monthly.pagesTotal||0) + delta);
       }
     });
 
     let dailyBonus = 0;
-    if(m.lastDate !== today){
+    const isFirstToday = m.lastDate !== today;
+    if(isFirstToday){
       if(m.lastDate === yesterdayStr()) m.currentStreak += 1; else m.currentStreak = 1;
       m.longestStreak = Math.max(m.longestStreak, m.currentStreak);
       m.lastDate = today;
@@ -603,27 +607,36 @@
       weekClosedNow = true;
     }
 
-    m.totalXP += xpGain;
-    monthly.monthlyXP += xpGain;
+    m.totalXP = Math.max(0, m.totalXP + xpGain);
+    monthly.monthlyXP = Math.max(0, (monthly.monthlyXP||0) + xpGain);
 
     const newlyEarned = BADGES.filter(b => b.check(m) && !m.badges.includes(b.id));
     newlyEarned.forEach(b=>m.badges.push(b.id));
 
     await saveProgress(currentName, weekKey, progress);
+    await saveDaily(currentName, today, newToday);
     await saveMember(m);
     await saveMonthly(monthKey, monthly);
+    dailyCache = newToday;
 
     renderProgress(m);
     renderBadges(m);
     await renderWeekArea();
-    document.querySelectorAll('.metric-input').forEach(el=>el.value='');
 
     const panel = document.getElementById('result-panel');
-    let html = '<div class="rp-title">✅ Прогресс записан</div>';
-    breakdown.forEach(b=>{ html += `<div class="rp-line"><span>${esc(b.label)} +${b.added}</span><span>+${b.gain} XP</span></div>`; });
-    if(dailyBonus>0) html += `<div class="rp-line"><span>Бонус за дневной стрик 🔥${m.currentStreak}</span><span>+${dailyBonus} XP</span></div>`;
-    if(weekClosedNow) html += `<div class="rp-line"><span>🏁 Неделя закрыта полностью!</span><span>+${closeBonus} XP</span></div>`;
-    html += `<div class="rp-total"><span>Итого</span><span>+${xpGain} XP</span></div>`;
+    let html = '';
+    if(breakdown.length===0 && dailyBonus===0){
+      html = '<div class="rp-title">💾 Сохранено</div><div class="rp-line"><span>Изменений в цифрах не было</span><span></span></div>';
+    } else {
+      html = '<div class="rp-title">✅ Прогресс сохранён</div>';
+      breakdown.forEach(b=>{
+        const sign = b.delta>0 ? '+' : '';
+        html += `<div class="rp-line"><span>${esc(b.label)} ${sign}${b.delta}</span><span>${b.gain>=0?'+':''}${b.gain} XP</span></div>`;
+      });
+      if(dailyBonus>0) html += `<div class="rp-line"><span>Бонус за дневной стрик 🔥${m.currentStreak}</span><span>+${dailyBonus} XP</span></div>`;
+      if(weekClosedNow) html += `<div class="rp-line"><span>🏁 Неделя закрыта полностью!</span><span>+${closeBonus} XP</span></div>`;
+      html += `<div class="rp-total"><span>Итого за сохранение</span><span>${xpGain>=0?'+':''}${xpGain} XP</span></div>`;
+    }
     if(newlyEarned.length){
       html += '<div class="rp-badges">' + newlyEarned.map(b=>'<span class="rp-badge">'+b.emoji+' '+esc(b.name)+'</span>').join('') + '</div>';
     }
