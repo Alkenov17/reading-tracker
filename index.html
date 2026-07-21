@@ -319,6 +319,8 @@
 
 </div>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script>
 (function(){
   const METRICS = [
@@ -365,22 +367,55 @@
     return d.toLocaleDateString('ru-RU',{month:'long', year:'numeric'});
   }
 
-  // ---------- storage (Firebase Realtime Database, no account needed) ----------
-  // Один раз укажи сюда адрес своей базы (см. инструкцию — Firebase Console → Realtime Database).
+  // ---------- storage (Firebase Realtime Database, anonymous auth) ----------
   const FIREBASE_URL = 'https://tracker-e1881-default-rtdb.asia-southeast1.firebasedatabase.app';
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyBEsX1MBFi_I96Z_hvvBar6y9E57LIqPGU",
+    authDomain: "tracker-e1881.firebaseapp.com",
+    databaseURL: FIREBASE_URL,
+    projectId: "tracker-e1881",
+    storageBucket: "tracker-e1881.firebasestorage.app",
+    messagingSenderId: "371726638368",
+    appId: "1:371726638368:web:4d22996b46313dc0830b45"
+  };
+  firebase.initializeApp(firebaseConfig);
+
+  let authToken = null;
+  let authReady = null;
+
+  function ensureAuth(){
+    if(authReady) return authReady;
+    authReady = new Promise((resolve, reject)=>{
+      firebase.auth().onIdTokenChanged(async (user)=>{
+        if(user){
+          try{
+            authToken = await user.getIdToken();
+            resolve();
+          }catch(e){ reject(e); }
+        }
+      });
+      firebase.auth().signInAnonymously().catch(reject);
+    });
+    return authReady;
+  }
 
   function keySafe(name){ return String(name).replace(/[.#$\[\]\/]/g, '_'); }
 
+  function authQS(){ return authToken ? ('?auth='+encodeURIComponent(authToken)) : ''; }
+
   async function fbGet(path){
     try{
-      const res = await fetch(FIREBASE_URL + '/' + path + '.json');
+      await ensureAuth();
+      const res = await fetch(FIREBASE_URL + '/' + path + '.json' + authQS());
       if(!res.ok) return null;
       return await res.json();
     }catch(e){ console.error('fb get failed', e); return null; }
   }
   async function fbSet(path, value){
     try{
-      const res = await fetch(FIREBASE_URL + '/' + path + '.json', {
+      await ensureAuth();
+      const res = await fetch(FIREBASE_URL + '/' + path + '.json' + authQS(), {
         method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(value)
       });
       return res.ok;
@@ -804,12 +839,14 @@
   });
 
   (async function boot(){
-    if(FIREBASE_URL.indexOf('YOUR-PROJECT-ID')!==-1){
+    try{
+      await ensureAuth();
+    }catch(e){
       document.getElementById('loading').style.display = 'none';
       document.getElementById('screen-join').style.display = 'block';
       document.getElementById('screen-join').innerHTML =
-        '<div class="banner-emblem">🛠️</div><h1>Нужна настройка</h1>' +
-        '<p>Открой файл трекера в редакторе, найди строку <code>const FIREBASE_URL</code> в самом начале блока &lt;script&gt; и вставь туда адрес своей базы Firebase Realtime Database. После этого сохрани файл и обнови страницу.</p>';
+        '<div class="banner-emblem">⚠️</div><h1>Не удалось подключиться</h1>' +
+        '<p>Проверьте, что в Firebase Console включён способ входа Anonymous (Authentication → Sign-in method), и обновите страницу.</p>';
       return;
     }
     const profile = getLocalProfile();
